@@ -237,4 +237,4 @@ export const about = [
 // Create an account, then put your code here, e.g. 'akshaykashyap'. Leave empty to disable.
 // This turns on the footer count, the reads on each post, and the /stats/ page.
 // Also switch on "Allow adding visitor counts on your website" in GoatCounter's settings.
-export const goatcounterCode: string = '';
+export const goatcounterCode: string = 'akshayc';
