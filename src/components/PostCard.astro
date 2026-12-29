@@ -3,39 +3,46 @@ import type { Post } from '../lib/posts';
 import { formatDate, readingTime } from '../lib/posts';
 import { url } from '../lib/url';
 import Icon from './Icon.astro';
+import SignalArt from './SignalArt.astro';
 
 interface Props {
   post: Post;
   index?: number;
+  featured?: boolean;
 }
-const { post, index = 0 } = Astro.props;
+const { post, index = 0, featured = false } = Astro.props;
 const { title, description, pubDate, tags, draft, category, series } = post.data;
 const searchText = [title, description, ...tags, series?.name ?? ''].join(' ').toLowerCase();
 ---
 
 <article
-  class="card post-card"
+  class:list={['card post-card', { 'post-featured': featured, 'is-data': category === 'Learning' }]}
   data-glow
   data-reveal
   data-category={category}
+  data-tags={JSON.stringify(tags)}
   data-search={searchText}
   style={`--reveal-delay:${(index % 3) * 80}ms`}
 >
   <a href={url(`blog/${post.id}/`)}>
-    <div class="post-meta mono">
-      <span class:list={['pill', { 'pill-data': category === 'Learning' }]}>{category}</span>
-      <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
-      <span>{readingTime(post.body)} min</span>
-      {draft && <span class="draft-pill">Draft</span>}
+    <SignalArt seed={post.id} />
+    <div class="post-body">
+      <div class="post-meta mono">
+        <span class:list={['pill', { 'pill-data': category === 'Learning' }]}>{category}</span>
+        <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
+        <span>{readingTime(post.body)} min</span>
+        <span data-reads={url(`blog/${post.id}`)} hidden></span>
+        {draft && <span class="draft-pill">Draft</span>}
+      </div>
+      {series && <p class="mono muted">{series.name} · part {series.part}</p>}
+      <h3 class="post-title">{title}</h3>
+      <p class="post-desc">{description}</p>
+      {tags.length > 0 && (
+        <ul class="chip-list">
+          {tags.slice(0, 4).map((t) => <li class="chip">{t}</li>)}
+        </ul>
+      )}
+      <span class="post-cta">{featured ? 'Read the latest' : 'Read post'} <Icon name="arrow" size={14} /></span>
     </div>
-    {series && <p class="mono muted">{series.name} · part {series.part}</p>}
-    <h3 class="post-title">{title}</h3>
-    <p class="post-desc">{description}</p>
-    {tags.length > 0 && (
-      <ul class="chip-list">
-        {tags.slice(0, 4).map((t) => <li class="chip">{t}</li>)}
-      </ul>
-    )}
-    <span class="post-cta">Read post <Icon name="arrow" size={14} /></span>
   </a>
 </article>

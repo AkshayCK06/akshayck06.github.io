@@ -1,0 +1,157 @@
+---
+// /stats/ : public visit counts. Only built once goatcounterCode is set in src/data/site.ts
+// (or in `npm run dev`, with labelled sample numbers).
+import Base from '../layouts/Base.astro';
+import { getPosts } from '../lib/posts';
+import { url } from '../lib/url';
+import { isSample, visitsEnabled } from '../lib/visits';
+
+export function getStaticPaths() {
+  return visitsEnabled ? [{ params: { page: 'stats' } }] : [];
+}
+const posts = await getPosts();
+const tiles = [
+  { key: 'today', label: 'today (UTC)' },
+  { key: 'week', label: 'last 7 days' },
+  { key: 'month', label: 'last 30 days' },
+  { key: 'all', label: 'all time' },
+];
+---
+
+<Base title="Site stats" description="How many people visit this site and which posts they read, counted without cookies.">
+  <section class="container page-head">
+    <p class="eyebrow"><span class="num">●</span> Site stats</p>
+    <h1 class="display page-title">Reading the <span class="grad-text">signal.</span></h1>
+    <p class="lead">Who’s tuning in: page visits across the site and the posts people read most.</p>
+    {isSample && <p class="draft-banner mono stats-note">Sample numbers. Connect GoatCounter in src/data/site.ts to see real ones.</p>}
+  </section>
+
+  <section class="container section-tight" data-stats>
+    <p class="empty" data-stats-error hidden>The counts can’t be loaded right now. An ad blocker can also cause this.</p>
+    <div data-stats-body>
+      <ul class="stats visit-tiles">
+        {tiles.map((t) => (
+          <li class="card stat">
+            <span class="stat-value" data-tile={t.key}>–</span>
+            <span class="stat-label">{t.label}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div class="card visit-panel">
+        <h2>Page visits per day, last 14 days</h2>
+        <div class="visit-chart" data-chart></div>
+        <details class="more">
+          <summary>Show as table</summary>
+          <table>
+            <thead><tr><th scope="col">Day</th><th scope="col">Visits</th></tr></thead>
+            <tbody data-table></tbody>
+          </table>
+        </details>
+      </div>
+
+      {posts.length > 0 && (
+        <div class="card visit-panel">
+          <h2>Most-read posts</h2>
+          <ol class="top-posts" data-top>
+            {posts.slice(0, 30).map((p) => (
+              <li data-path={url(`blog/${p.id}`)}>
+                <a href={url(`blog/${p.id}/`)}>{p.data.title}</a>
+                <span class="mono" data-n>–</span>
+                <span class="top-bar" aria-hidden="true"><span></span></span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+    <p class="muted visit-foot">
+      Counted with <a href="https://www.goatcounter.com" target="_blank" rel="noopener noreferrer">GoatCounter</a>, without
+      cookies. Numbers can lag by up to four hours.
+    </p>
+  </section>
+</Base>
+
+<script>
+  import { getVisits, formatCount } from '../lib/visits';
+
+  const root = document.querySelector<HTMLElement>('[data-stats]')!;
+  const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const DAY = 86_400_000;
+  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const label = (t: number) =>
+    new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const setTile = (key: string, n: number | null) =>
+    ($(`[data-tile="${key}"]`).textContent = n === null ? '–' : formatCount(n));
+
+  async function load() {
+    const all = await getVisits('TOTAL');
+    if (all === null) {
+      $('[data-stats-error]').hidden = false;
+      $('[data-stats-body]').hidden = true;
+      return;
+    }
+    setTile('all', all);
+    getVisits('TOTAL', { start: 'week' }).then((n) => setTile('week', n));
+    getVisits('TOTAL', { start: 'month' }).then((n) => setTile('month', n));
+
+    // GoatCounter's end date includes the hour starting at 00:00, so a day's bar can
+    // also include visits from the first hour after it.
+    const days = Array.from({ length: 14 }, (_, i) => Date.now() - (13 - i) * DAY);
+    const counts = await Promise.all(days.map((d) => getVisits('TOTAL', { start: iso(d), end: iso(d + DAY) })));
+    setTile('today', counts[13]);
+
+    const max = Math.max(1, ...counts.map((n) => n ?? 0));
+    const chart = $('[data-chart]');
+    const table = $('[data-table]');
+    days.forEach((d, i) => {
+      const n = counts[i];
+      const value = n === null ? 'no data' : `${formatCount(n)} ${n === 1 ? 'visit' : 'visits'}`;
+
+      const col = document.createElement('div');
+      col.className = 'visit-col';
+      col.tabIndex = 0;
+      col.setAttribute('role', 'img');
+      col.setAttribute('aria-label', `${label(d)}: ${value}`);
+      const plot = document.createElement('div');
+      plot.className = 'visit-plot';
+      const bar = document.createElement('span');
+      bar.className = 'visit-bar';
+      bar.style.height = `${((n ?? 0) / max) * 100}%`;
+      const tip = document.createElement('span');
+      tip.className = 'visit-tip mono';
+      tip.textContent = `${label(d)} · ${value}`;
+      plot.append(bar, tip);
+      const tick = document.createElement('span');
+      tick.className = 'visit-tick mono';
+      tick.textContent = (13 - i) % 3 === 0 ? label(d) : '';
+      col.append(plot, tick);
+      chart.append(col);
+
+      const row = document.createElement('tr');
+      for (const cell of [label(d), n === null ? '–' : formatCount(n)]) {
+        row.append(Object.assign(document.createElement('td'), { textContent: cell }));
+      }
+      table.append(row);
+    });
+  }
+
+  async function loadPosts() {
+    const list = root.querySelector<HTMLElement>('[data-top]');
+    if (!list) return;
+    const rows = await Promise.all(
+      [...list.querySelectorAll<HTMLElement>('li')].map(async (li) => ({ li, n: await getVisits(li.dataset.path!) })),
+    );
+    const max = Math.max(1, ...rows.map((r) => r.n ?? 0));
+    rows
+      .sort((a, b) => (b.n ?? -1) - (a.n ?? -1))
+      .forEach(({ li, n }) => {
+        li.querySelector('[data-n]')!.textContent = n === null ? '–' : formatCount(n);
+        li.querySelector<HTMLElement>('.top-bar span')!.style.width = `${((n ?? 0) / max) * 100}%`;
+        list.append(li);
+      });
+  }
+
+  load();
+  loadPosts();
+</script>

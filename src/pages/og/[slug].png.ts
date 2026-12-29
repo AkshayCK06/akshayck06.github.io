@@ -5,10 +5,28 @@ import path from 'node:path';
 import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 import type { APIContext, GetStaticPaths } from 'astro';
+import { signalPaths } from '../../lib/signal';
 import { getPosts, formatDate } from '../../lib/posts';
 import { profile } from '../../data/site';
 
-type Card = { kicker: string; title: string; footer: string };
+type Card = { kicker: string; title: string; footer: string; seed?: string; data?: boolean };
+
+/** The post's cover waveform, as an image for the lower part of the card. */
+function waveform(seed: string, color: string) {
+  const paths = signalPaths(seed, 1200, 300)
+    .map((d, i, all) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" opacity="${(0.05 + (0.3 * (i + 1)) / all.length).toFixed(2)}"/>`)
+    .join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300">${paths}</svg>`;
+  return {
+    type: 'img',
+    props: {
+      src: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
+      width: 1200,
+      height: 300,
+      style: { position: 'absolute', left: 0, bottom: 18 },
+    },
+  };
+}
 
 export const getStaticPaths = (async () => {
   const posts = await getPosts();
@@ -27,6 +45,8 @@ export const getStaticPaths = (async () => {
         kicker: [formatDate(p.data.pubDate), ...p.data.tags.slice(0, 2)].join('  ·  '),
         title: p.data.title,
         footer: profile.name,
+        seed: p.id,
+        data: p.data.category === 'Learning',
       },
     })),
   ];
@@ -45,7 +65,7 @@ const h = (type: string, style: Record<string, unknown>, children?: unknown) => 
 });
 
 export async function GET({ props }: APIContext) {
-  const { kicker, title, footer } = props as Card;
+  const { kicker, title, footer, seed, data } = props as Card;
   const [display, inter, interBold] = await fonts;
   const titleSize = title.length > 70 ? 64 : title.length > 40 ? 76 : 88;
 
@@ -69,11 +89,13 @@ export async function GET({ props }: APIContext) {
       fontFamily: 'Inter',
     },
     [
+      ...(seed ? [waveform(seed, data ? '#5ce1e6' : '#ffb547')] : []),
       h('div', { position: 'absolute', left: 0, bottom: 0, width: 1200, height: 18, backgroundImage: 'linear-gradient(90deg, #ffb547, #ff6b4a, #ff8fa3)' }),
-      h('div', { display: 'flex', fontSize: 26, color: '#ffb547', letterSpacing: 1 }, kicker),
+      h('div', { position: 'relative', display: 'flex', fontSize: 26, color: '#ffb547', letterSpacing: 1 }, kicker),
       h(
         'div',
         {
+          position: 'relative',
           display: 'flex',
           flexWrap: 'wrap',
           width: 1040,
@@ -84,10 +106,11 @@ export async function GET({ props }: APIContext) {
         },
         title,
       ),
-      h('div', { display: 'flex', flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, [
+      h('div', { position: 'relative', display: 'flex', flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, [
         h(
           'div',
           {
+            position: 'relative',
             display: 'flex',
             width: 64,
             height: 64,
@@ -102,7 +125,7 @@ export async function GET({ props }: APIContext) {
           },
           profile.initials,
         ),
-        h('div', { display: 'flex', fontSize: 28, fontWeight: 600 }, footer),
+        h('div', { position: 'relative', display: 'flex', fontSize: 28, fontWeight: 600 }, footer),
       ]),
     ],
   );

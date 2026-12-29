@@ -15,6 +15,8 @@ const blog = defineCollection({
     category: z.enum(['Project', 'Learning', 'Notes']).default('Learning'),
     // Optional: group posts into a numbered series, e.g. { name: "TinyML on the RP2040", part: 1 }
     series: z.object({ name: z.string(), part: z.number().int().positive() }).optional(),
+    // Optional: your own opening text for the LinkedIn kit. Without it, the kit uses the title and description.
+    linkedin: z.string().optional(),
     // Drafts are visible in `npm run dev` only and never published.
     draft: z.boolean().default(false),
   }),

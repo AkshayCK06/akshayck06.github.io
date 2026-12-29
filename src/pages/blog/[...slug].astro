@@ -1,6 +1,8 @@
 ---
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import SignalArt from '../../components/SignalArt.astro';
+import LinkedInKit from '../../components/LinkedInKit.astro';
 import Icon from '../../components/Icon.astro';
 import { getPosts, formatDate, readingTime, type Post } from '../../lib/posts';
 import { profile, links } from '../../data/site';
@@ -29,14 +31,29 @@ const { title, description, pubDate, updatedDate, tags, draft, category } = post
 const { Content, headings } = await render(post);
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
+const articleLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: title,
+  description,
+  datePublished: pubDate.toISOString(),
+  dateModified: (updatedDate ?? pubDate).toISOString(),
+  image: new URL(url(`og/${post.id}.png`), Astro.site).href,
+  mainEntityOfPage: pageUrl,
+  author: { '@type': 'Person', name: profile.name, url: new URL(url(), Astro.site).href },
+};
 const shareLinkedIn = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(pageUrl)}`;
 ---
 
 <Base title={title} description={description} ogImage={`og/${post.id}.png`} type="article" publishedTime={pubDate} tags={tags}>
+  <script type="application/ld+json" set:html={JSON.stringify(articleLd).replace(/</g, '\\u003c')} />
   <div class="progress" aria-hidden="true"><span data-progress></span></div>
 
   <div class="container article-wrap">
-    <article>
+    <article class:list={{ 'is-data': category === 'Learning' }}>
+      {import.meta.env.DEV && (
+        <LinkedInKit post={post} pageUrl={pageUrl} sections={headings.filter((h) => h.depth === 2).map((h) => h.text)} />
+      )}
       <header class="article-head">
         <a class="text-link back" href={url('blog/')}>← All posts</a>
         {draft && <p class="draft-banner mono">Draft: only visible in local preview, not published.</p>}
@@ -44,15 +61,17 @@ const shareLinkedIn = `https://www.linkedin.com/sharing/share-offsite/?url=${enc
           <span class:list={['pill', { 'pill-data': category === 'Learning' }]}>{category}</span>
           <time datetime={pubDate.toISOString()}>{formatDate(pubDate)}</time>
           <span>{readingTime(post.body)} min read</span>
+          <span data-reads={url(`blog/${post.id}`)} hidden></span>
           {updatedDate && <span>Updated {formatDate(updatedDate)}</span>}
         </div>
         <h1 class="display article-title">{title}</h1>
         <p class="lead">{description}</p>
         {tags.length > 0 && (
           <ul class="chip-list">
-            {tags.map((t) => <li class="chip">{t}</li>)}
+            {tags.map((t) => <li><a class="chip" href={`${url('blog/')}?tag=${encodeURIComponent(t)}`}>{t}</a></li>)}
           </ul>
         )}
+        <SignalArt seed={post.id} class="article-cover" />
       </header>
 
       {
@@ -91,7 +110,7 @@ const shareLinkedIn = `https://www.linkedin.com/sharing/share-offsite/?url=${enc
           <div>
             <p class="author-name">Written by {profile.name}</p>
             <p class="muted">
-              Software engineer in Germany working on backend, data and embedded AI.
+              Software engineer in Germany working on backend, data and embedded AI.{' '}
               <a href={url()}>See my work</a> or <a href={links.linkedin} target="_blank" rel="noopener noreferrer">connect on LinkedIn</a>.
             </p>
           </div>
@@ -147,6 +166,36 @@ const shareLinkedIn = `https://www.linkedin.com/sharing/share-offsite/?url=${enc
     addEventListener('scroll', update, { passive: true });
     addEventListener('resize', update);
   }
+
+  // A link next to each heading, and a copy button on each code block
+  prose?.querySelectorAll<HTMLElement>('h2[id], h3[id]').forEach((h) => {
+    const a = document.createElement('a');
+    a.className = 'anchor';
+    a.href = `#${h.id}`;
+    a.textContent = '#';
+    a.setAttribute('aria-label', `Link to section: ${h.textContent}`);
+    h.append(a);
+  });
+  prose?.querySelectorAll('pre').forEach((pre) => {
+    const code = pre.textContent ?? '';
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'code-copy';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(code);
+        btn.textContent = 'Copied';
+      } catch {
+        btn.textContent = 'Copy failed';
+      }
+      setTimeout(() => (btn.textContent = 'Copy'), 1800);
+    });
+    pre.replaceWith(wrap);
+    wrap.append(pre, btn);
+  });
 
   // Highlight the current heading in the table of contents
   const tocLinks = document.querySelectorAll<HTMLAnchorElement>('[data-toc]');

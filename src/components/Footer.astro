@@ -1,12 +1,15 @@
 ---
 import Icon from './Icon.astro';
 import { profile, links } from '../data/site';
+import { url } from '../lib/url';
+import { visitsEnabled } from '../lib/visits';
 const year = new Date().getFullYear();
 ---
 
 <footer class="site-footer">
   <div class="container footer-inner">
     <p class="footer-note">© {year} {profile.name} · {profile.location}</p>
+    {visitsEnabled && <a class="visit-pulse mono" href={url('stats/')} data-visits-total hidden></a>}
     <ul class="footer-links">
       <li><a href={links.github} target="_blank" rel="noopener noreferrer" aria-label="GitHub"><Icon name="github" /></a></li>
       <li><a href={links.linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><Icon name="linkedin" /></a></li>

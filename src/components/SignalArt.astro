@@ -1,0 +1,19 @@
+---
+import { signalPaths } from '../lib/signal';
+interface Props {
+  seed: string;
+  class?: string;
+}
+const { seed, class: cls } = Astro.props;
+const paths = signalPaths(seed, 800, 240);
+---
+
+<div
+  class:list={['signal-art', cls]}
+  aria-hidden="true"
+  style={`view-transition-name:cover-${seed.replace(/[^a-zA-Z0-9-]/g, '-')}`}
+>
+  <svg viewBox="0 0 800 240" preserveAspectRatio="none">
+    {paths.map((d, i) => <path d={d} style={`opacity:${(0.12 + (0.88 * (i + 1) ** 2) / paths.length ** 2).toFixed(2)}`} />)}
+  </svg>
+</div>

@@ -6,7 +6,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "new-post": "node scripts/new-post.mjs"
+    "new-post": "node scripts/new-post.mjs",
+    "publish-post": "node scripts/publish-post.mjs"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.20",

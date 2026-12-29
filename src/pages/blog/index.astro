@@ -6,6 +6,7 @@ import { getPosts } from '../../lib/posts';
 import { url } from '../../lib/url';
 
 const posts = await getPosts();
+const tags = [...new Set(posts.flatMap((p) => p.data.tags))].sort((a, b) => a.localeCompare(b));
 const categories = ['All', 'Project', 'Learning', 'Notes'];
 ---
 
@@ -41,9 +42,15 @@ const categories = ['All', 'Project', 'Learning', 'Notes'];
       </div>
       <label class="search">
         <Icon name="search" size={16} />
-        <input type="search" placeholder="Search posts…" aria-label="Search posts" data-search-input />
+        <input type="search" placeholder="Search posts (press /)" aria-label="Search posts" data-search-input />
       </label>
     </div>
+
+    {tags.length > 1 && (
+      <div class="tag-row" role="group" aria-label="Filter by tag" data-reveal>
+        {tags.map((t) => <button type="button" class="chip" data-tag={t} aria-pressed="false">{t}</button>)}
+      </div>
+    )}
 
     <p class="result-count mono" data-count aria-live="polite">{posts.length} {posts.length === 1 ? 'post' : 'posts'}</p>
 
@@ -51,7 +58,7 @@ const categories = ['All', 'Project', 'Learning', 'Notes'];
       posts.length > 0 ? (
         <div class="post-grid" data-post-list>
           {posts.map((post, i) => (
-            <PostCard post={post} index={i} />
+            <PostCard post={post} index={i} featured={i === 0} />
           ))}
         </div>
       ) : (
@@ -68,19 +75,38 @@ const categories = ['All', 'Project', 'Learning', 'Notes'];
   const buttons = document.querySelectorAll<HTMLButtonElement>('[data-cat]');
   const count = document.querySelector<HTMLElement>('[data-count]')!;
   const none = document.querySelector<HTMLElement>('[data-no-results]')!;
-  let cat = 'All';
+  const tagButtons = document.querySelectorAll<HTMLButtonElement>('[data-tag]');
+  const list = document.querySelector<HTMLElement>('[data-post-list]');
+
+  // Filters live in the address bar, so a filtered view can be linked to: /blog/?tag=TinyML
+  const params = new URLSearchParams(location.search);
+  let cat = [...buttons].find((b) => b.dataset.cat === params.get('category'))?.dataset.cat ?? 'All';
+  let tag = [...tagButtons].find((b) => b.dataset.tag === params.get('tag'))?.dataset.tag ?? '';
+  input.value = params.get('q') ?? '';
 
   const apply = () => {
     const q = input.value.trim().toLowerCase();
     let shown = 0;
     cards.forEach((c) => {
-      const ok = (cat === 'All' || c.dataset.category === cat) && (!q || c.dataset.search!.includes(q));
+      const ok = (cat === 'All' || c.dataset.category === cat) &&
+        (!tag || (JSON.parse(c.dataset.tags!) as string[]).includes(tag)) && (!q || c.dataset.search!.includes(q));
       c.hidden = !ok;
       if (ok) {
         shown++;
         c.classList.add('is-visible');
       }
     });
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
+    tagButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tag === tag)));
+    list?.classList.toggle('is-filtered', cat !== 'All' || !!tag || !!q);
+
+    const next = new URL(location.href);
+    for (const [key, value] of [['category', cat === 'All' ? '' : cat], ['tag', tag], ['q', q]]) {
+      if (value) next.searchParams.set(key, value);
+      else next.searchParams.delete(key);
+    }
+    if (next.href !== location.href) history.replaceState(null, '', next);
+
     count.textContent = `${shown} ${shown === 1 ? 'post' : 'posts'}`;
     none.hidden = shown > 0 || cards.length === 0;
   };
@@ -88,9 +114,21 @@ const categories = ['All', 'Project', 'Learning', 'Notes'];
   buttons.forEach((b) =>
     b.addEventListener('click', () => {
       cat = b.dataset.cat!;
-      buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      apply();
+    }),
+  );
+  tagButtons.forEach((b) =>
+    b.addEventListener('click', () => {
+      tag = tag === b.dataset.tag ? '' : b.dataset.tag!;
       apply();
     }),
   );
   input.addEventListener('input', apply);
+  addEventListener('keydown', (e) => {
+    const typing = (e.target as HTMLElement).closest('input, textarea, dialog');
+    if (e.key !== '/' || typing || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    input.focus();
+  });
+  if (cat !== 'All' || tag || input.value) apply();
 </script>
