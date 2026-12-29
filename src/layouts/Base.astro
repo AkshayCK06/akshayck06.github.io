@@ -3,6 +3,7 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/jetbrains-mono';
 import '../styles/global.css';
+import '../styles/blog.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CommandPalette from '../components/CommandPalette.astro';
@@ -104,6 +105,24 @@ const personLd = {
     <CommandPalette />
 
     <script>
+      // Fill in visit counts. Anything that can't be loaded stays hidden.
+      import { getVisits, formatCount, isSample } from '../lib/visits';
+      const suffix = isSample ? ' (sample)' : '';
+      const total = document.querySelector<HTMLElement>('[data-visits-total]');
+      if (total) {
+        getVisits('TOTAL').then((n) => {
+          if (n === null) return;
+          total.textContent = `${formatCount(n)} page ${n === 1 ? 'visit' : 'visits'}${suffix}`;
+          total.hidden = false;
+        });
+      }
+      document.querySelectorAll<HTMLElement>('[data-reads]').forEach(async (el) => {
+        const n = await getVisits(el.dataset.reads!);
+        if (!n) return;
+        el.textContent = `${formatCount(n)} ${n === 1 ? 'read' : 'reads'}${suffix}`;
+        el.hidden = false;
+      });
+
       // Fade elements in as they scroll into view.
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const items = document.querySelectorAll<HTMLElement>('[data-reveal]');

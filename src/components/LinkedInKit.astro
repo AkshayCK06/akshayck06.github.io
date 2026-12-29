@@ -1,0 +1,75 @@
+---
+// Local preview only (`npm run dev`): shows how the post will look on LinkedIn and drafts the text to go with it.
+import Icon from './Icon.astro';
+import type { Post } from '../lib/posts';
+import { url } from '../lib/url';
+
+interface Props {
+  post: Post;
+  pageUrl: string;
+  sections: string[];
+}
+const { post, pageUrl, sections } = Astro.props;
+const { title, description, tags, linkedin, draft } = post.data;
+
+// The utm tags make LinkedIn readers show up as a campaign in GoatCounter.
+const link = `${pageUrl}?utm_source=linkedin&utm_campaign=${encodeURIComponent(post.id)}`;
+const hashtags = tags.map((t) => `#${t.replace(/[^\p{L}\p{N}]/gu, '')}`).join(' ');
+const text = [
+  linkedin?.trim() ?? `${title}\n\n${description}`,
+  !linkedin && sections.length > 1 && `In the post:\n${sections.slice(0, 5).map((s) => `→ ${s}`).join('\n')}`,
+  `Read it here: ${link}`,
+  hashtags,
+]
+  .filter(Boolean)
+  .join('\n\n');
+---
+
+<details class="card li-kit" data-li-kit>
+  <summary>
+    <Icon name="linkedin" size={18} />
+    <span>LinkedIn kit</span>
+    <span class="mono muted">only you see this</span>
+  </summary>
+  <div class="li-grid">
+    <div>
+      <label class="mono muted" for="li-text">Your post. Edit it so it sounds like you.</label>
+      <textarea id="li-text" rows="14" maxlength="3000" data-li-text>{text}</textarea>
+      <div class="li-actions">
+        <button class="btn btn-primary btn-small" type="button" data-li-go>Copy text and open LinkedIn</button>
+        <span class="mono muted" data-li-count></span>
+      </div>
+      <p class="mono" role="status" data-li-status></p>
+    </div>
+    <div>
+      <p class="mono muted">Link preview</p>
+      <div class="li-card">
+        <img src={url(`og/${post.id}.png`)} alt="Preview image for this post" width="1200" height="630" />
+        <p><strong>{title}</strong><span>{new URL(pageUrl).hostname}</span></p>
+      </div>
+      {draft && <p class="draft-banner mono">Publish first. LinkedIn can only preview a page that is live.</p>}
+    </div>
+  </div>
+</details>
+
+<script>
+  const kit = document.querySelector<HTMLElement>('[data-li-kit]');
+  if (kit) {
+    const area = kit.querySelector<HTMLTextAreaElement>('[data-li-text]')!;
+    const count = kit.querySelector<HTMLElement>('[data-li-count]')!;
+    const status = kit.querySelector<HTMLElement>('[data-li-status]')!;
+    const update = () => (count.textContent = `${area.value.length} / 3000`);
+    update();
+    area.addEventListener('input', update);
+    kit.querySelector('[data-li-go]')!.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(area.value);
+        status.textContent = 'Copied. Paste it into the LinkedIn post box.';
+        open('https://www.linkedin.com/feed/?shareActive=true', '_blank', 'noopener');
+      } catch {
+        area.select();
+        status.textContent = 'The browser blocked copying. The text is selected, so copy it by hand.';
+      }
+    });
+  }
+</script>

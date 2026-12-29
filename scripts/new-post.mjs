@@ -34,6 +34,8 @@ category: Learning   # Project | Learning | Notes
 # series:            # optional: group posts into a numbered series
 #   name: "Series name"
 #   part: 1
+# linkedin: |        # optional: your own opening text for the LinkedIn post
+#   First lines people see in the feed.
 draft: true
 ---
 
@@ -41,4 +43,5 @@ Start writing here. Markdown works: ## headings, **bold**, [links](https://examp
 `,
 );
 console.log(`Created ${file}`);
-console.log('Run "npm run dev" to preview it. Set draft: false when it is ready to publish.');
+console.log('Run "npm run dev" to preview it. ');
+console.log(`When it is ready: npm run publish-post -- ${slug}`);
